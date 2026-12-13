@@ -1,0 +1,6 @@
+{
+  "id": "offline-demo", "language": "en", "region": "US",
+  "sources": [], "claims": [],
+  "assets": [{"id": "graphic-1", "title": "Original test diagram", "rights": "original", "evidence": "Created for this synthetic offline fixture; no third-party content.", "credit": "Original production"}],
+  "shots": [{"asset_id": "graphic-1", "duration_s": 5, "purpose": "Illustrate a fictional example using original graphics."}]
+}
