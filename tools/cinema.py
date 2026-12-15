@@ -1,5 +1,6 @@
 """Minimal agent CLI. Live network calls require explicit opt-in."""
 import argparse
+import importlib.util
 import json
 import math
 import os
@@ -12,6 +13,8 @@ import tempfile
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+
+from tools.common import free_disk_gb
 
 ROOT = Path(__file__).resolve().parents[1]
 RIGHTS = {"original", "licensed", "public_domain", "exception_reviewed"}
@@ -164,11 +167,63 @@ def validate(doc):
     return errors
 
 
+def init_episode(ep_dir: Path, language: str = 'pl', channel: str = 'Cinema Explainer', title: str = 'New Episode') -> dict:
+    """Scaffold a standardized low-context episode workspace with config and template files."""
+    subdirs = [
+        'scripts',
+        'subtitles',
+        'work/sheets',
+        'work/qc',
+        'out',
+        'assets/audio/vo',
+        'assets/audio/music',
+        'assets/audio/sfx',
+        'assets/visuals/trailers',
+        'assets/visuals/archival_video',
+        'assets/visuals/stock_video',
+        'assets/visuals/archival_stills',
+        'assets/visuals/maps_gfx',
+    ]
+    for sd in subdirs:
+        (ep_dir / sd).mkdir(parents=True, exist_ok=True)
+
+    cfg_path = ep_dir / 'episode_config.json'
+    if not cfg_path.exists():
+        cfg = {
+            'channel_name': channel,
+            'language': language,
+            'accent_hex': '#D9A441',
+            'title': title,
+            'subtitle': '',
+            'elevenlabs': {'mode': 'mcp_first', 'mcp_server': 'elevenlabs', 'voice_id': '', 'model_id': 'eleven_v4', 'default_generations_count': 1},
+        }
+        cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+    inv_path = ep_dir / 'scripts/media_inventory.csv'
+    if not inv_path.exists():
+        inv_path.write_text('asset_id,category,name,platform,url,license,attribution,duration_s,file,clean_ranges,act,legal_note\n', encoding='utf-8-sig')
+
+    mix_path = ep_dir / 'scripts/mix_plan.json'
+    if not mix_path.exists():
+        mix_path.write_text(json.dumps({'music_duck_gain': 0.085, 'music_idle_gain': 0.28, 'music_segments': [], 'sfx_events': []}, indent=2) + '\n', encoding='utf-8')
+
+    res_path = ep_dir / 'scripts/01_research_and_sources.md'
+    if not res_path.exists():
+        res_path.write_text(f'# Research & Sources: {title}\n\n## A. Direct Documented Inspirations\n\n## B. Structural Analogies (Do not present as 1:1)\n', encoding='utf-8')
+
+    scr_path = ep_dir / 'scripts/02_script_final.md'
+    if not scr_path.exists():
+        scr_path.write_text(f'# Script: {title}\n\n## Script\n\n### Chunk 0: Opening\n[dramatically] Opening hook here.\n', encoding='utf-8')
+
+    return {'episode_dir': str(ep_dir), 'created': True, 'config': str(cfg_path)}
+
+
 def main(argv=None):
     load_env()
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('doctor')
+    p = sub.add_parser('init-episode'); p.add_argument('episode_dir', type=Path); p.add_argument('--lang', default='pl'); p.add_argument('--channel', default='Cinema Explainer'); p.add_argument('--title', default='New Episode')
     p = sub.add_parser('validate'); p.add_argument('manifest', type=Path)
     p = sub.add_parser('tts'); p.add_argument('script', type=Path); p.add_argument('output', type=Path); p.add_argument('--live', action='store_true')
     p = sub.add_parser('upcoming'); p.add_argument('--region', default='US'); p.add_argument('--language', default='en-US'); p.add_argument('--live', action='store_true')
@@ -178,7 +233,18 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == 'doctor':
-            result = {'python': sys.version.split()[0], 'ffmpeg': bool(shutil.which('ffmpeg')), 'ffprobe': bool(shutil.which('ffprobe')), 'configured': {k: bool(os.environ.get(k)) for k in ('ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID', 'TMDB_READ_TOKEN', 'YOUTUBE_API_KEY')}}
+            result = {
+                'python': sys.version.split()[0],
+                'ffmpeg': bool(shutil.which('ffmpeg')),
+                'ffprobe': bool(shutil.which('ffprobe')),
+                'yt_dlp': bool(shutil.which('yt-dlp')),
+                'node': bool(shutil.which('node')),
+                'packages': {pkg: bool(importlib.util.find_spec(pkg)) for pkg in ('PIL', 'numpy', 'faster_whisper')},
+                'free_disk_gb': free_disk_gb(ROOT),
+                'configured': {k: bool(os.environ.get(k)) for k in ('ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID', 'TMDB_READ_TOKEN', 'YOUTUBE_API_KEY')},
+            }
+        elif args.command == 'init-episode':
+            result = init_episode(args.episode_dir, args.lang, args.channel, args.title)
         elif args.command == 'validate':
             errors = validate(json.loads(args.manifest.read_text(encoding='utf-8')))
             result = {'valid': not errors, 'errors': errors, 'notice': 'Structural checks only; not factual or legal clearance.'}

@@ -1,21 +1,34 @@
 # Production and editorial guide
 
+Battle-tested engineering and editorial standards distilled from full-length 1080p30 documentary production.
+
 ## Programming strategy
-- Before premiere: trailer breakdown, source material, director history, technology, confirmed production details, spoiler-free guide.
-- Release week: independently sourced reception/box office with dates, explained historical context, adaptation changes only if verified, technical analysis. Never fabricate a review from a synopsis.
-- After premiere: deeper scene analysis, ending explanations (spoiler warning), verified comparisons and evolving box office. Full-film claims require actual authorized viewing or explicit attribution.
-- Evergreen: history of filmmaking, visual techniques, practical effects, film economics and cultural impact.
+- **Before premiere:** historical inspirations, source material deep-dives, filmmaking/director craft, verified production background, spoiler-free context useful even to viewers who have never seen the franchise.
+- **Release week / after premiere:** deeper structural analysis, verified comparisons, cultural and geopolitical context. Never fabricate reviews from synopses; separate documented primary inspirations from structural analogies explicitly in the narration.
+- **Narration quality:** Write for spoken listening—varied sentence length, concrete human stories, causal transitions without artificial signposting ("in the next part we will see..."), zero AI-slop clichés. Run `tools.audio_pipeline chunk-script` to catch banned phrases and unsupported `<break>` SSML tags.
 
-Prioritize specific questions with clear stakes. Use one primary narrative arc; avoid listicles unless the format serves the question. Use contemporary evidence without pretending predictions are facts. Test hooks and title promises against actual content. Avoid clickbait that misstates the evidence.
+## Visual direction & zero-repeat discipline
+- **Zero-repeat rule:** Never repeat the same video interval, archival still, or short clip (`<30s`) across the episode; never put the same source file on two adjacent shots; never loop short clips or re-crop/zoom to simulate new footage. Target **`>= 75%` moving video & animated maps/graphics** (`<= 25%` archival stills). Enforce automatically via `python -m tools.timeline validate`.
+- **Framing safety (`tools.render`):**
+  - **4:3 archival video:** render inside a dark, softly blurred pillarbox (`gblur`) instead of aggressive 16:9 cropping so faces and archival headlines are never sliced off.
+  - **Portrait/square archival stills:** render smooth PIL/NumPy Ken Burns inside a subtle accented frame over a dark blurred canvas with top-biased framing (`top_bias=0.35`) so heads and hats are never cut off.
+  - **Unicode & Polish/multilingual text:** render captions, chapter banners, and title cards as RGBA PNG overlays via Pillow (`segoeui.ttf` / `georgia.ttf` on Windows, `DejaVu` on Linux) rather than FFmpeg `drawtext`; use sans-serif fonts for Unicode arrows (`→`) in tables because `georgia.ttf` lacks that glyph.
+  - **Honest labeling:** label original maps/infographics clearly (e.g., *Cartography | Channel Name*) and attribute archival clips/stills subtly in the lower-left corner without covering map footers.
 
-## Data contract
-Each episode gets an ID, language, region, sources, claims, assets and shots. Source records identify URL, publisher, publication date (or unknown), access date and notes. Claims point to source IDs and a status: verified, attributed or speculative. Assets carry rights status: original, licensed, public_domain, exception_reviewed or unknown; a human must verify the supporting evidence and scope. Shots refer to an asset and optionally source timecodes. See example manifest and validator. Store source notes privately, do not copy articles or whole subtitle files into Git.
+## Audio architecture & broadcast loudness
+- **ElevenLabs MCP-first:** generate narration (`eleven_v4`), instrumental music (`eleven_music_v2_5`), and SFX (`eleven_text_to_sound_v3`) through hosted MCP with `generations_count: 1` after `estimate_only: true` approval.
+- **Word alignment (`tools.audio_pipeline align`):** always align every chunk with local `faster-whisper` (`word_timestamps=True`) mapped onto authoritative script spelling—never assume provider status responses populate word arrays for every chunk in a batch.
+- **Non-looping music:** never loop music tracks harshly. If narration runs slightly longer than total generated music, pair unused track tails with deliberate 15–20s quiet analytical/archival breaths supported by subtle SFX (wind, 16mm projector, relays).
+- **Broadcast mastering (`tools.audio_pipeline mix`):** run 2-pass EBU R128 `loudnorm` (`-14.0 LUFS`) **followed by 4× oversampled true-peak limiting (`aresample=192000,alimiter=limit=0.72,...,aresample=48000`) before AAC encoding** so inter-sample AAC peaks remain `<= -1.0 dBTP` (plain AAC after `-1.5 dBTP` WAV often overshoots to `+1.5 dBTP`!).
 
-## Visual direction
-Combine original graphics, tasteful motion typography, timelines, technical diagrams, original illustrations, verified b-roll and cleared clips. Use maps only when geography contributes. Choose visual changes to match ideas rather than a fixed cut interval. Keep original graphic assets separate and editable. Prefer high contrast, readable type, consistent safe margins, intentional sound design and clear labeling of reconstructions. No synthetic likenesses or stills presented as real film footage. Use an original or cleared thumbnail, not a random studio poster.
+## Zero-drift rendering & full visual QC
+- **Zero cumulative A/V drift:** compute exact integer frames per shot (`round(timeline_end_s * 30) - round(timeline_start_s * 30)`) with `-video_track_timescale 30000`, crisp cuts within scenes, and subtle `0.30s` fade-out/fade-in across inter-act pauses. Avoid giant uncompensated `xfade` filtergraphs.
+- **Pre-render sync check:** run `tools.timeline check-sync` before rendering to catch phrase-to-shot drift while adjustments are free.
+- **Mandatory post-render QC (`tools.qc`):**
+  1. `qc probe`: verify 1080p30 H.264/AAC and audio-vs-video duration delta `<= 0.25s`.
+  2. `qc loudness`: verify `-14.0 ± 1.0 LUFS` and True Peak `<= -1.0 dBTP`.
+  3. `qc scan`: review `blackdetect`, `freezedetect`, and `silencedetect` events.
+  4. `qc sheets`: inspect the midpoint frame of **EVERY SINGLE SHOT** overlaid with its live SRT subtitle line. Re-render only defective shots with `tools.render --shots ...` and re-verify.
 
-## Rights checklist
-For every visual and audio asset record source, owner, license/permission evidence, territory, platform, allowed modifications, credit, date, and purpose of the use. Rights status is a workflow flag, not a legal determination. Treat copyright exceptions as jurisdiction-specific; quote only as necessary to the analysis and obtain human review. Keep unknown assets out of the publishable render. Do not acquire pirated copies, defeat DRM, or alter clips to evade rights detection. Check applicable provider terms and YouTube monetization separately. If a studio denies permission, use original diagrams or cleared substitutes. Do not publicly commit downloaded media.
-
-## Final acceptance
-Watch the entire render at normal speed and sample on mobile. Check text legibility, synchronization, audible speech, pronunciation, missing frames, clipping, abrupt audio transitions, subtitle timing, source accuracy, spoiler notices, rights/credits and metadata. Suggested delivery: 1080p or higher, 16:9 master, H.264/AAC MP4, captions in SRT. Confirm loudness and peaks with actual measurements; adapt to platform needs. Export a separate short only if the story works on its own. Produce a QA report with evidence, failures and remaining uncertainties. Human rights and publication approval remain required.
+## Rights & publication handoff
+Record source URL, owner, license, source trim range, timeline placement, and credit for every asset (`tools.timeline export-docs`). Keep unknown-rights assets out of publishable renders. Paste the generated CC-BY attribution block and `MM:SS` YouTube SEO chapters into the final upload description after human legal and editorial approval.

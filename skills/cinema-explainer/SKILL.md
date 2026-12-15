@@ -1,23 +1,37 @@
 ---
 name: cinema-explainer
-description: Research and produce original cinema video essays, new movie premiere coverage, trailer breakdowns, filmmaking explainers, adaptations and film history. Use for topic discovery, source verification, scripts, shot plans, authorized footage, ElevenLabs narration, visual editing and publication QA.
-compatibility: Python 3.10+, optional FFmpeg and ffprobe, web research access and authorized API credentials. Run tools from repository root.
+description: Research and produce original cinema video essays, new movie premiere coverage, historical background documentaries, trailer breakdowns, adaptations and film history. Use for topic discovery, source verification, scripts, legal media acquisition, ElevenLabs MCP audio, Whisper alignment, 1080p30 rendering, visual/technical QC and YouTube SEO handoff.
+compatibility: Python 3.10+, FFmpeg/ffprobe, optional Pillow/NumPy/faster-whisper/yt-dlp, ElevenLabs MCP or API credentials. Run tools from repository root.
 ---
 # Cinema Explainer
 
-Use this skill to take a topic from discovery to a review-ready episode. Follow the repository's AGENTS.md. See [source catalog](references/sources.md) and [production workflow](../../docs/production.md) when working in the repository. For standalone installations, keep the full repository available for tools and policy references.
+Use this skill to take an episode from concept to a QC-verified 1080p30 YouTube master while minimizing context burn. Follow `AGENTS.md`, `docs/pipeline-cookbook.md`, `docs/production.md`, and `references/sources.md`.
 
-## Workflow
-1. Establish audience, target language, platform, duration, spoiler policy, region and budget. Defaults: 8–12 minute YouTube essay, no unannounced spoilers, no paid calls without authorization. Select a question, not just a movie title.
-2. Discover upcoming/current theatrical and streaming releases using current regional sources, official studio schedules and optional metadata APIs. Rank topics by audience relevance, recency, novelty, evidence, legal visual availability and production effort. Record the date of the event separately from the publication date. Do not invent trend metrics.
-3. Research primary sources (press notes, interviews, film credits, official trailers, original books, scholarly sources) and corroborate with reputable independent reporting. Keep a claim ledger; distinguish reporting, interpretation and fan speculation. Do not present plot summaries or review quotations as first-hand experience.
-4. Write an original narrative: open with a concrete tension/question and its stakes; avoid generic openings, repeated templates, empty adjectives and formulaic AI prose. Read aloud. Mark pronunciation and spoilers. Keep a consistent argument and a meaningful conclusion. Use natural target-language writing rather than literal translation.
-5. Create a shot plan before acquiring anything. Choose exactly what the viewer needs to see, why, for how long, and how narration engages with it. Mix original typography, timelines, diagrams, maps where useful, custom animation, authorized behind-the-scenes footage and relevant stills. Do not use movie clips as wallpaper. Track source and rights status for every asset, including music, posters and trailers.
-6. Discover footage with the catalog. For licensed assets, obtain them through the provider's permitted access method. For an exception-based quotation, record the critical purpose, minimum necessary extent, jurisdiction, attribution and review decision. Never assume a press kit, subscription, API, or official YouTube upload grants reuse rights. No access-control bypasses. Use original graphics or cleared alternatives when blocked.
-7. Inspect actual footage and frames, not merely filenames. Verify title, edition, actors, scene, aspect ratio, subtitles, visual quality and audio. No fake scenes presented as genuine. Use `python -m tools.cinema probe FILE` for technical metadata. VLM and scene detection are optional extensions, not implemented in the starter.
-8. Prepare the script in UTF-8. Use the local ElevenLabs config and dry-run TTS first. For full scripts, split at natural sections and audit continuity and pronunciation; the starter handles short inputs only. Keep original film dialogue only when justified and cleared; avoid copyrighted music unless rights are documented.
-9. Compose with suitable tools (FFmpeg, Remotion, HTML/SVG/Canvas). Use intentional pacing, legible labels, varied shot sizes, accurate timelines and original visual identity. Preview and watch the full render. Do not hide rights problems through mirroring, pitch shifting or cropping.
-10. Validate the manifest, check evidence manually, listen to narration, inspect final video/audio/captions and prepare honest titles, thumbnail concepts, description, chapters and attribution. A successful mechanical validation is not publication permission. No automatic publishing until authorized and all gates pass.
+## Low-Context End-to-End Workflow
+1. **Preflight & scaffold:** Run `python -m tools.cinema doctor` and `python -m tools.cinema init-episode episodes/<slug> --lang <lang> --channel "<name>" --title "<title>"`. Establish audience, duration, spoiler policy, and budget.
+2. **Research & evidence ledger (`scripts/01_research_and_sources.md`):** Use primary sources and independent corroboration. Explicitly separate documented creator inspirations from structural analogies. Record dates, URLs, and verified citations.
+3. **Narration script (`scripts/02_script_final.md`):** Write for the ear (varied sentence length, concrete stories, causal transitions, zero AI-slop clichés, self-contained even for viewers unfamiliar with the film). Run 6-pass QA (facts, dramaturgy, anti-AI-slop, listenability, pacing, first-minute hook test) and validate with `python -m tools.audio_pipeline chunk-script`.
+4. **Legal visual library & pre-vetting (`tools.acquire` + `tools.graphics`):**
+   - Gather Public Domain films (`search-ia` / `fetch-ia`), Wikimedia Commons PD/CC0/CC stills & videos (`search-commons` / `fetch-commons`), verified HD YouTube CC-BY b-roll (`search-yt-cc` / `fetch-yt --require-cc`), and short muted official trailer quotes (`fetch-yt --no-audio` only with documented quotation/fair-use rationale).
+   - Render custom 1080p30 animated maps (Natural Earth 50m PD), comparison tables, and cycle diagrams with `python -m tools.graphics`.
+   - **Always generate contact sheets** (`python -m tools.acquire sheet`) and inspect them visually before picking timecodes—reject watermarks, modern distractions, logos, or trailer title cards upfront.
+5. **ElevenLabs MCP audio (mandatory cost gate):**
+   - Check `account_get_usage` and run `estimate_only: true` on all VO (`eleven_v4`), music (`eleven_music_v2_5`, instrumental), and SFX (`eleven_text_to_sound_v3`) nodes with **`generations_count: 1`**.
+   - Get explicit user approval on credit spend before running `creative_run_flow_nodes(..., generations_count=1, estimate_only=false)`. Never retry paid runs automatically.
+   - Download & verify all files in one command via `python -m tools.audio_pipeline download-mcp`.
+6. **Whisper alignment, SRT & locked timeline (`tools.audio_pipeline align` + `tools.timeline`):**
+   - Run `audio_pipeline align` (`faster-whisper` across ALL chunks—never rely on partial provider word metadata) to verify spoken completeness, assemble `vo_master.wav`, and emit properly spelled `.srt` subtitles.
+   - Build `scripts/shotlist.json` anchored to spoken cues, verify 0 repeats / valid bounds / `>=75%` moving video with `tools.timeline validate`, and check phrase-to-shot offsets with `tools.timeline check-sync`.
+7. **Audio master mix (`tools.audio_pipeline mix`):**
+   - Lay out unique music segments (0 looping; use short 15–20s intentional analytical/archival quiet breaths if VO exceeds total music duration!) with voice-driven ducking and cue-synced SFX.
+   - `audio_pipeline mix` automatically applies 2-pass EBU R128 `loudnorm` (`-14 LUFS`) + 4× oversampled true-peak ceiling before AAC (`<= -1.0 dBTP`) and outputs compact `.m4a` to save disk space.
+8. **Zero-drift 1080p30 render (`tools.render`):**
+   - Render exact-frame-count clips (`--resume` enabled by default, protective 4:3 blurred pillarbox, top-biased portrait Ken Burns, crisp UTF-8 captions/banners/title card) and fast lossless mux into `out/<slug>.mp4`.
+9. **Rigorous QC & targeted fixes (`tools.qc`):**
+   - Run `qc probe`, `qc loudness` (`-14 ± 1 LUFS`, `<= -1.0 dBTP`), `qc scan` (`blackdetect`/`freezedetect`/`silencedetect`), and `qc sheets` (midpoint frame of EVERY shot overlaid with live SRT text).
+   - Inspect EVERY QC sheet visually. Fix any spotted defect in `shotlist.json` and re-render only affected shots (`python -m tools.render ... --shots shot_XXX`), then re-verify `probe`, `loudness`, and refreshed QC sheets.
+10. **YouTube SEO & delivery handoff (`tools.timeline export-docs`):**
+    - Export the complete timecode/license ledger, ready-to-paste CC-BY attribution block, exact `MM:SS` YouTube SEO chapters, and QC report. Do not publish externally without human review and approval.
 
 ## Deliverables
-Research ledger, original script, shot plan, rights/credits manifest, narration and caption files, render project and master video, thumbnail variants and metadata, QA report and explicit blockers. Preserve reusable source IDs and time ranges. Keep media and working artifacts out of Git.
+Research ledger (`01_research_and_sources.md`), audited script (`02_script_final.md`), rights/timecode ledger (`media_inventory.csv`, `04_media_inventory_and_licenses.md`), locked `shotlist.json`, `.srt` subtitles, 1080p30 master `.mp4`, YouTube SEO description & chapters, and `05_qc_report.md`. Keep heavy media and `.env` out of Git.

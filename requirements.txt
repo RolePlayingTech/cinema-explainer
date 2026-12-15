@@ -1,0 +1,6 @@
+# Core tools (`tools.cinema`, `tools.common`, `tools.acquire` IA/Commons search) use Python 3.10+ stdlib.
+# Install these optional dependencies for full documentary production (contact sheets, Whisper alignment, mixing, graphics, rendering, YouTube CC-BY):
+pillow>=10.0.0
+numpy>=1.26.0
+faster-whisper>=1.0.0
+yt-dlp>=2025.1.0

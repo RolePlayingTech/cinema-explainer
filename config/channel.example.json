@@ -1,0 +1,20 @@
+{
+  "channel_name": "Swiadek Dziejow",
+  "language": "pl",
+  "accent_hex": "#D9A441",
+  "title": "Episode Title",
+  "subtitle": "Documentary subtitle",
+  "elevenlabs": {
+    "mode": "mcp_first",
+    "mcp_server": "elevenlabs",
+    "voice_id": "",
+    "model_id": "eleven_v4",
+    "default_generations_count": 1
+  },
+  "audio_targets": {
+    "integrated_lufs": -14.0,
+    "max_true_peak_dbtp": -1.0,
+    "music_duck_gain": 0.085,
+    "music_idle_gain": 0.28
+  }
+}

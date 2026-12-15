@@ -1,0 +1,45 @@
+{
+  "graphics": [
+    {
+      "id": "gfx_demo_comparison",
+      "type": "comparison_table",
+      "duration_s": 6.0,
+      "accent_hex": "#D9A441",
+      "title": "HISTORICAL ROOTS -> CINEMA ADAPTATION",
+      "subtitle": "Documented lexical borrowings verified from primary sources",
+      "columns": ["PRIMARY SOURCE", "SCREEN UNIVERSE"],
+      "rows": [
+        {
+          "left_title": "Kindjal (Caucasus)",
+          "left_sub": "Double-edged dagger documented in 1960",
+          "right_title": "Kindjal",
+          "right_sub": "Ceremonial & combat blade of Great Houses"
+        },
+        {
+          "left_title": "Sietch (Cossack frontier)",
+          "left_sub": "Fortified encampment spelling in Blanch",
+          "right_title": "Sietch",
+          "right_sub": "Underground desert strongholds"
+        }
+      ],
+      "footer": "Infographic | Cinema Explainer"
+    },
+    {
+      "id": "gfx_demo_cycle",
+      "type": "cycle_diagram",
+      "duration_s": 6.0,
+      "accent_hex": "#D9A441",
+      "title": "CYCLICAL EMPIRE MODEL",
+      "subtitle": "How frontier cohesion overtakes decadent centers",
+      "center_title": "CORE CYCLE",
+      "center_sub": "4 recurring phases",
+      "nodes": [
+        {"title": "1. HARSH FRONTIER", "subtitle": "High group solidarity"},
+        {"title": "2. CONQUEST", "subtitle": "Cohesive force topples empire"},
+        {"title": "3. PALACE LUXURY", "subtitle": "Settled elites lose discipline"},
+        {"title": "4. FRAGMENTATION", "subtitle": "Vulnerable to next wave"}
+      ],
+      "footer": "Diagram | Cinema Explainer"
+    }
+  ]
+}
